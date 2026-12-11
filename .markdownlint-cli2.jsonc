@@ -1,0 +1,5 @@
+{
+  // Default rules, with line length off. Fixture files are copies of the sample.
+  "config": { "MD013": false },
+  "ignores": ["tests/fixtures/**", "tests/.venv/**"]
+}
