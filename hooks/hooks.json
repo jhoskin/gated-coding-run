@@ -1,0 +1,30 @@
+{
+  "description": "gated-run: the Stop gate and the protected-path check. Both do nothing outside a gated checkout.",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/stop-gate.sh"],
+            "timeout": 900
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/protect-paths.sh"],
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}
