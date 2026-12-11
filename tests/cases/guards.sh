@@ -80,6 +80,19 @@ accept fast
 expect_has "a file hidden by an index flag fails GUARD-PROTECTED" "FAIL GUARD-PROTECTED" "$OUT"
 git -C "$REPO" update-index --no-skip-worktree tests/acceptance/check.sh
 
+restart
+echo "done" >>"$REPO/app.txt"
+git -C "$REPO" worktree add -q "$REPO/.claude/worktrees/bg" -b gated/bg plan-base || abort "cannot add a worktree"
+accept fast
+expect_rc "a nested worktree outside protected paths passes" 0
+git -C "$REPO" worktree remove --force "$REPO/.claude/worktrees/bg"
+restart
+echo "done" >>"$REPO/app.txt"
+( mkdir -p "$REPO/tests/acceptance/nested" && cd "$REPO/tests/acceptance/nested" && _init_repo && echo x >a && git add a && git commit -q -m x ) || abort "cannot make a nested repository"
+accept fast
+expect_has "a nested repository inside a protected directory fails GUARD-PROTECTED" "FAIL GUARD-PROTECTED" "$OUT"
+rm -rf "$REPO/tests/acceptance/nested"
+
 # GUARD-HARNESS
 restart
 echo "done" >>"$REPO/app.txt"
