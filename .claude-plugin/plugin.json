@@ -1,0 +1,12 @@
+{
+  "name": "gated-run",
+  "version": "0.1.0",
+  "description": "Unattended coding runs where a script decides completion: protected acceptance checks, a Stop gate, and a clean-checkout verification.",
+  "author": {
+    "name": "Joh Hoskin"
+  },
+  "repository": "https://github.com/jhoskin/gated-coding-run",
+  "engines": {
+    "claude-code": ">=2.1.295"
+  }
+}

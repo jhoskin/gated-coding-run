@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# gate-words <file>
+# Print each requirement line (a line with a REQ- identifier) that holds a word to avoid.
+# A hit asks for a decision: change the requirement, or record a reason.
+# Exit code 0 means no hit. Exit code 1 means a hit.
+set -u
+FILE="${1:-}"
+[ -n "$FILE" ] || { echo "usage: gate-words <file>" >&2; exit 2; }
+[ -f "$FILE" ] || { echo "gate-words: found no file at $FILE" >&2; exit 2; }
+WORDS='fast|quick|efficient|robust|scalable|secure|intuitive|user-friendly'
+WORDS="$WORDS|appropriate|adequate|sufficient|reasonable|relevant|as required|where possible|if necessary"
+WORDS="$WORDS|several|many|some|few|usually|typically|approximately|about|etc|and/or"
+WORDS="$WORDS|should|might|could|may"
+WORDS="$WORDS|properly|correctly|gracefully|handle|handles|support|supports|edge cases"
+if grep -n 'REQ-' "$FILE" | grep -Eiw --color=never "$WORDS"; then
+  exit 1
+fi
+exit 0

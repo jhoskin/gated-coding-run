@@ -1,0 +1,24 @@
+# The Linux run of the plugin tests. "claude plugin validate" is a local gate, because the
+# runner image has no Claude Code CLI.
+name: tests
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint the shell scripts
+        run: shellcheck -x bin/* hooks/*.sh scripts/*.sh tests/run.sh tests/lib.sh tests/cases/*.sh
+      - name: Install pytest for the fixture, with hashes
+        run: |
+          python3 -m venv tests/.venv
+          tests/.venv/bin/pip install --quiet --require-hashes -r tests/requirements.txt
+      - name: Run the tests
+        run: tests/run.sh hooks-inert shortcuts worktree hook-errors blocked trace setup-twice protect guards words handover disarm verify

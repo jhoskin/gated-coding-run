@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# gate-trace <plan file> [checks file]
+# Each requirement ID in the plan needs a check line in the checks file.
+# Each check whose ID starts with a requirement ID needs that requirement in the plan.
+# A check ID such as REQ-006-MORE traces to REQ-006. A check ID with no requirement ID,
+# such as REGRESSION, is not traced.
+# The tool prints one line for each gap. No output and exit code 0 mean no gap.
+# The default checks file is .gated/checks.tsv in the current directory.
+set -u
+export LC_ALL=C
+PLAN="${1:-}"
+CHECKS="${2:-.gated/checks.tsv}"
+[ -n "$PLAN" ] || { echo "usage: gate-trace <plan file> [checks file]" >&2; exit 2; }
+[ -f "$PLAN" ] || { echo "gate-trace: found no plan file at $PLAN" >&2; exit 2; }
+[ -f "$CHECKS" ] || { echo "gate-trace: found no checks file at $CHECKS" >&2; exit 2; }
+
+plan_ids="$(grep -oE 'REQ-[0-9]+' "$PLAN" | sort -u)"
+# The ID is the first field. A comment line starts with "#".
+check_ids="$(grep -v '^#' "$CHECKS" | cut -f1 | grep -oE '^REQ-[0-9]+' | sort -u)"
+missing=0
+for id in $plan_ids; do
+  printf '%s\n' "$check_ids" | grep -qx "$id" || { echo "No check for $id"; missing=1; }
+done
+for id in $check_ids; do
+  printf '%s\n' "$plan_ids" | grep -qx "$id" || { echo "No requirement for check $id"; missing=1; }
+done
+exit "$missing"

@@ -1,0 +1,11 @@
+# ID	tier	command
+REQ-001	fast	python3 -m pytest -q tests/acceptance/test_partial_refunds.py -k req_001
+REQ-002	fast	python3 -m pytest -q tests/acceptance/test_partial_refunds.py -k req_002
+REQ-003	fast	python3 -m pytest -q tests/acceptance/test_partial_refunds.py -k req_003
+REQ-004	fast	python3 -m pytest -q tests/acceptance/test_partial_refunds.py -k req_004
+REQ-005	fast	python3 -m pytest -q tests/acceptance/test_partial_refunds.py -k req_005
+REQ-008	fast	python3 -m pytest -q tests/acceptance/test_partial_refunds.py -k req_008
+REQ-006	fast	python3 -m pytest -q tests/acceptance/test_refund_invariants.py -k req_006
+REQ-007	fast	python3 -m pytest -q tests/unit
+REQ-006-MORE	full	REFUND_INVARIANT_CASES=3000 python3 -m pytest -q tests/acceptance/test_refund_invariants.py
+REGRESSION	full	python3 -m pytest -q

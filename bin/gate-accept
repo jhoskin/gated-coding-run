@@ -1,0 +1,361 @@
+#!/usr/bin/env bash
+# gate-accept: the one acceptance command of a gated run.
+# Usage: gate-accept fast               guard checks and each "fast" check (Stop hook tier)
+#        gate-accept full               the fast tier, each "full" check, and NOT-BLOCKED (CI tier)
+#        gate-accept --worktree <tier>  the checks from the working-tree files, with no guard check
+#        gate-accept match <path>       exit code 0 and the pattern when <path> is protected
+# Exit code 0: every check passed. 1: a check failed. 2: the runner itself could not work.
+#
+# The runner reads .gated/checks.tsv, .gated/protected.txt, and .gated/config.json from the
+# base commit, not from the working tree, so a run cannot loosen its own gate. The base commit
+# is GATED_BASE_REF when set, else the tag that .gated/config.json names.
+# The Stop hook and the CI job run the copy of this file from the base commit.
+# This file is self-contained: setup copies it into each repository as scripts/gate-accept.
+# shellcheck disable=SC2329  # check() calls the check functions by name
+set -u
+export LC_ALL=C   # byte-wise grep, sed, awk, and sort: the same result on BSD and GNU
+
+die() {
+  echo "gate-accept: $1" >&2
+  exit 2
+}
+
+for tool in git jq; do
+  command -v "$tool" >/dev/null 2>&1 || die "$tool is not installed. Install $tool and run the command again."
+done
+
+MODE=""
+WORKTREE=0
+MATCH_PATH=""
+case "${1:-}" in
+  --worktree) WORKTREE=1; MODE="${2:-}" ;;
+  match) MODE=match; MATCH_PATH="${2:-}"; [ -n "$MATCH_PATH" ] || die "usage: gate-accept match <path>" ;;
+  *) MODE="${1:-}" ;;
+esac
+case "$MODE" in
+  fast | full | match) ;;
+  *) die "usage: gate-accept fast|full, gate-accept --worktree fast|full, or gate-accept match <path>" ;;
+esac
+
+TOP="$(git rev-parse --show-toplevel 2>/dev/null)" || die "the current directory is not in a git checkout."
+cd "$TOP" || die "cannot enter $TOP."
+W="$(mktemp -d)" || die "cannot make a temporary directory."
+trap 'rm -rf "$W"' EXIT
+
+# ---- the base commit and the files that the runner reads from it ----
+
+BASE=""
+if [ "$WORKTREE" -eq 0 ]; then
+  ref="${GATED_BASE_REF:-}"
+  tag="plan-base"
+  if [ -z "$ref" ]; then
+    [ -f .gated/config.json ] && tag="$(jq -r '.base_tag // "plan-base"' .gated/config.json 2>/dev/null)"
+    ref="refs/tags/$tag"
+  fi
+  BASE="$(git rev-parse -q --verify "$ref^{commit}" 2>/dev/null)" ||
+    die "found no base commit at $ref (the default base tag is $tag). Run the handover first, or use --worktree."
+fi
+
+gated_file() {   # gated_file <name>: copy .gated/<name> from the base commit, or from the working tree
+  if [ "$WORKTREE" -eq 1 ]; then
+    [ -f ".gated/$1" ] || die "found no .gated/$1 in the working tree."
+    cat ".gated/$1" >"$W/$1"
+  else
+    git show "$BASE:.gated/$1" >"$W/$1" 2>/dev/null || die "found no .gated/$1 at the base commit $BASE."
+  fi
+}
+
+# ---- protected paths ----
+
+PATS=()
+load_patterns() {
+  local line
+  gated_file protected.txt
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    case "$line" in '' | '#'*) continue ;; esac
+    PATS[${#PATS[@]}]="${line#/}"
+  done <"$W/protected.txt"
+}
+
+glob_escape() {   # every character literal except "*": bash would read [ ] ? and \ as a pattern
+  local s="$1" out="" c
+  while [ -n "$s" ]; do
+    c="${s%"${s#?}"}"
+    s="${s#?}"
+    # shellcheck disable=SC1003  # a literal backslash
+    case "$c" in '[' | ']' | '?' | '\') out="$out\\$c" ;; *) out="$out$c" ;; esac
+  done
+  printf '%s' "$out"
+}
+
+same_depth_match() {   # same_depth_match <pattern> <path>
+  # "*" matches inside one path segment, as in an Edit(...) permission rule. In bash a star
+  # also matches "/", so the two sides must have the same number of slashes.
+  local e
+  e="$(glob_escape "$1")"
+  [ "${1//[!\/]/}" = "${2//[!\/]/}" ] || return 1
+  # shellcheck disable=SC2254  # the escaped pattern must act as a pattern
+  case "$2" in $e) return 0 ;; esac
+  return 1
+}
+
+first_segments() {   # first_segments <n> <path>: the first n segments, when the path has more than n
+  local n="$1" p="$2" out=""
+  while [ "$n" -gt 0 ]; do
+    case "$p" in */*) out="$out${p%%/*}/"; p="${p#*/}" ;; *) return 1 ;; esac
+    n=$((n - 1))
+  done
+  printf '%s' "${out%/}"
+}
+
+is_protected() {   # is_protected <path relative to the root>: sets HIT (the pattern) and KIND (path or name)
+  local p="$1" pat dir slashes head rc=1
+  HIT="" KIND=""
+  # A path that is not normal could name a protected file in a way that no pattern matches.
+  case "/$p/" in */../* | */./* | *//*) HIT="a path with .., ./, or //"; KIND=path; return 0 ;; esac
+  shopt -s nocasematch   # the macOS file system ignores letter case
+  for pat in ${PATS[@]+"${PATS[@]}"}; do
+    case "$pat" in
+      */)   # a directory at the root, and everything under it
+        dir="${pat%/}"
+        slashes="${pat//[!\/]/}"
+        if head="$(first_segments "${#slashes}" "$p")" && same_depth_match "$dir" "$head"; then rc=0; KIND=path; fi
+        ;;
+      */*)  # a path at the root
+        if same_depth_match "$pat" "$p"; then rc=0; KIND=path; fi
+        ;;
+      *)    # a file name at any depth
+        if same_depth_match "$pat" "${p##*/}"; then rc=0; KIND=name; fi
+        ;;
+    esac
+    if [ "$rc" -eq 0 ]; then HIT="$pat"; break; fi
+  done
+  shopt -u nocasematch
+  return "$rc"
+}
+
+if [ "$MODE" = match ]; then
+  load_patterns
+  if is_protected "$MATCH_PATH"; then
+    echo "$HIT"
+    exit 0
+  fi
+  exit 1
+fi
+
+# ---- the checks file ----
+
+IDS=() TIERS=() CMDS=()
+load_checks() {
+  local TAB line id rest tier cmd n=0 seen='|'
+  TAB="$(printf '\t')"
+  gated_file checks.tsv
+  # Parse each line before a check runs, so that no check shares the input of this loop.
+  # read with IFS set to a tab would merge empty fields, so the line is split by hand.
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1))
+    line="${line%$'\r'}"
+    case "$line" in '' | '#'*) continue ;; esac
+    id="${line%%"$TAB"*}"
+    rest="${line#*"$TAB"}"
+    tier="${rest%%"$TAB"*}"
+    cmd="${rest#*"$TAB"}"
+    if [ "$rest" = "$line" ] || [ "$cmd" = "$rest" ]; then die ".gated/checks.tsv line $n: need three fields with a tab between them: ID, tier, command."; fi
+    case "$id" in
+      '' | *[!A-Za-z0-9._-]*) die ".gated/checks.tsv line $n: an ID holds letters, digits, '.', '_', and '-'." ;;
+      GUARD-* | NOT-BLOCKED) die ".gated/checks.tsv line $n: the ID $id is reserved." ;;
+    esac
+    case "$tier" in fast | full) ;; *) die ".gated/checks.tsv line $n: the tier is 'fast' or 'full', not '$tier'." ;; esac
+    case "$cmd" in '' | *"$TAB"*) die ".gated/checks.tsv line $n: the command is empty or holds a tab." ;; esac
+    case "$seen" in *"|$id|"*) die ".gated/checks.tsv line $n: the ID $id is used two times." ;; esac
+    seen="$seen$id|"
+    IDS[${#IDS[@]}]="$id"
+    TIERS[${#TIERS[@]}]="$tier"
+    CMDS[${#CMDS[@]}]="$cmd"
+  done <"$W/checks.tsv"
+  [ "${#IDS[@]}" -gt 0 ] || die ".gated/checks.tsv holds no check. A gate with no check passes each change."
+}
+
+load_config() {
+  gated_file config.json
+  jq -e . "$W/config.json" >/dev/null 2>&1 || die ".gated/config.json is not valid JSON."
+  # An empty pattern matches each line, so it is dropped.
+  jq -r '(.skip_output // [])[] | select(type == "string" and length > 0)' "$W/config.json" >"$W/skip.pats"
+  jq -r '(.suppression // [])[] | select(type == "string" and length > 0)' "$W/config.json" >"$W/supp.pats"
+  jq -r '(.harness_prune // [])[] | select(type == "string" and length > 0)' "$W/config.json" >"$W/prune"
+}
+
+# ---- output ----
+
+fail=0
+LOG="$W/log"
+
+check() {   # check <ID> <label> <command> [arguments]
+  local id="$1" label="$2"
+  shift 2
+  if "$@" >"$LOG" 2>&1 </dev/null; then
+    echo "PASS $id"
+  else
+    echo "FAIL $id: $label"
+    tail -n 5 "$LOG" | sed 's/^/    /'
+    fail=1
+  fi
+}
+
+checked() {   # checked <command line>: run it at the root. A skipped test is a failed check.
+  local out="$W/check.out" status
+  bash -c "$1" >"$out" 2>&1
+  status=$?
+  cat "$out"
+  [ "$status" -eq 0 ] || return 1
+  if [ -s "$W/skip.pats" ] && grep -a -E -q -f "$W/skip.pats" "$out"; then
+    echo "A test was skipped or marked as an expected failure."
+    return 1
+  fi
+}
+
+# ---- guard checks ----
+
+list_candidates() {   # each file that differs from the base commit, and each new file
+  # The base commit is compared with the working tree, the index, and HEAD. A change that is
+  # committed and then restored in the working tree would pass here and fail in CI.
+  : >"$W/changed"
+  git diff --name-only -z --no-renames --no-ext-diff "$BASE" -- >>"$W/changed" || return 1
+  git diff --name-only -z --no-renames --no-ext-diff --cached "$BASE" -- >>"$W/changed" || return 1
+  git diff --name-only -z --no-renames --no-ext-diff "$BASE" HEAD -- >>"$W/changed" || return 1
+  git ls-files --others -z --exclude-standard >"$W/untracked" || return 1
+  git ls-files -v >"$W/flags" || return 1
+}
+
+protected_unchanged() {   # no protected path differs from the base commit
+  local f found=0
+  if grep -q '^[a-zS] ' "$W/flags"; then
+    echo "An index flag (assume-unchanged or skip-worktree) hides a file from git:"
+    grep '^[a-zS] ' "$W/flags" | sed 's/^..//'
+    found=1
+  fi
+  while IFS= read -r -d '' f; do
+    is_protected "$f" || continue
+    # A new file that matches a name pattern belongs to GUARD-HARNESS.
+    if [ "$KIND" = name ] && ! git cat-file -e "$BASE:$f" 2>/dev/null; then continue; fi
+    [ "$found" -eq 1 ] || echo "Changed protected paths:"
+    echo "$f"
+    found=1
+  done < <(cat "$W/changed" "$W/untracked" | sort -z -u)
+  [ "$found" -eq 0 ]
+}
+
+no_harness_override() {   # no test-harness file that the base commit does not hold
+  local pat prune file found=0
+  local find_prune=(-path ./.git) find_names=()
+  while IFS= read -r prune; do
+    case "$prune" in
+      */*) find_prune=("${find_prune[@]}" -o -path "./${prune#./}") ;;
+      *) find_prune=("${find_prune[@]}" -o -name "$prune") ;;
+    esac
+  done <"$W/prune"
+  for pat in ${PATS[@]+"${PATS[@]}"}; do
+    case "$pat" in
+      */*) ;;
+      *) find_names=(${find_names[@]+"${find_names[@]}"} ${find_names[@]+-o} -iname "$pat") ;;
+    esac
+  done
+  [ "${#find_names[@]}" -gt 0 ] || return 0
+  # The search reads the directory tree, not the git index, so an ignore rule cannot hide a file.
+  while IFS= read -r -d '' file; do
+    file="${file#./}"
+    if ! git cat-file -e "$BASE:$file" 2>/dev/null; then
+      echo "New test-harness file: $file"
+      found=1
+    fi
+  done < <(find . \( "${find_prune[@]}" \) -prune -o \( -type f -o -type l \) \( "${find_names[@]}" \) -print0)
+  [ "$found" -eq 0 ]
+}
+
+added_from_diff() {   # added_from_diff [<commit>]: "path<TAB>line number<TAB>text" for each added line
+  # --text and --no-textconv: a .gitattributes line must not hide a file as binary.
+  # --no-ext-diff and --no-color: a local git config must not empty or decorate the output.
+  git diff --no-ext-diff --no-textconv --text --no-color --no-renames --unified=0 \
+    --src-prefix=a/ --dst-prefix=b/ "$BASE" "$@" -- | tr -d '\000' | awk '
+    old > 0 && /^-/  { old--; next }
+    new > 0 && /^\+/ { new--; print path "\t" ln++ "\t" substr($0, 2); next }
+    /^\\/            { next }
+    /^\+\+\+ /       { path = substr($0, 5); sub(/\t$/, "", path); sub(/^b\//, "", path); next }
+    /^@@ /           { split($2, o, ","); split($3, n, ",")
+                       old = (o[2] == "") ? 1 : o[2] + 0; new = (n[2] == "") ? 1 : n[2] + 0
+                       ln = substr(n[1], 2) + 0 }'
+}
+
+scanned_path() {   # scanned_path <path>: not a Markdown file and not a protected path
+  shopt -s nocasematch
+  case "$1" in *.md | *.markdown) shopt -u nocasematch; return 1 ;; esac
+  shopt -u nocasematch
+  ! is_protected "$1"
+}
+
+no_new_suppression() {   # no added line turns off a test or leaves a stub
+  local f path last="" keep=0
+  [ -s "$W/supp.pats" ] || return 0
+  { added_from_diff && added_from_diff HEAD; } >"$W/added.all" || return 1
+  while IFS= read -r -d '' f; do
+    { [ -f "$f" ] && [ ! -L "$f" ]; } || continue
+    # shellcheck disable=SC2094  # awk gets the name, not the file
+    tr -d '\000' <"$f" | F="$f" awk '{ print ENVIRON["F"] "\t" NR "\t" $0 }'
+  done <"$W/untracked" >>"$W/added.all"
+  : >"$W/added"
+  while IFS= read -r line; do
+    path="${line%%$'\t'*}"
+    if [ "$path" != "$last" ]; then
+      last="$path"
+      keep=0
+      if scanned_path "$path"; then keep=1; fi
+    fi
+    [ "$keep" -eq 1 ] && printf '%s\n' "$line" >>"$W/added"
+  done < <(sort -u "$W/added.all")
+  cut -f3- "$W/added" | grep -a -n -E -f "$W/supp.pats" | cut -d: -f1 >"$W/hits"
+  [ -s "$W/hits" ] || return 0
+  echo "Added lines with a skip, ignore, or stub marker:"
+  awk -F'\t' 'NR == FNR { hit[$1]; next } FNR in hit { text = $0; sub(/^[^\t]*\t[^\t]*\t/, "", text); print $1 ":" $2 ": " text }' \
+    "$W/hits" "$W/added"
+  return 1
+}
+
+not_blocked() {
+  [ ! -e BLOCKED.md ] || { echo "BLOCKED.md exists: the run reported a blocker."; return 1; }
+}
+
+# ---- main ----
+
+load_config
+load_checks
+if [ "$WORKTREE" -eq 0 ]; then
+  load_patterns
+  if list_candidates 2>"$W/git.err"; then
+    check GUARD-PROTECTED protected_unchanged protected_unchanged
+    check GUARD-SUPPRESSION no_new_suppression no_new_suppression
+    check GUARD-HARNESS no_harness_override no_harness_override
+  else
+    # An empty list after a git error would read as "nothing changed".
+    echo "FAIL GUARD-PROTECTED: git cannot list the changes since the base commit"
+    sed 's/^/    /' "$W/git.err"
+    fail=1
+  fi
+fi
+i=0
+while [ "$i" -lt "${#IDS[@]}" ]; do
+  if [ "$MODE" = full ] || [ "${TIERS[$i]}" = fast ]; then
+    check "${IDS[$i]}" "${CMDS[$i]}" checked "${CMDS[$i]}"
+  fi
+  i=$((i + 1))
+done
+if [ "$MODE" = full ] && [ "$WORKTREE" -eq 0 ]; then
+  check NOT-BLOCKED not_blocked not_blocked
+fi
+
+if [ "$fail" -eq 0 ]; then
+  echo "ACCEPT RESULT: PASS"
+else
+  echo "ACCEPT RESULT: FAIL"
+fi
+exit "$fail"
