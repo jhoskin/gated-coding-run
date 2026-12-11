@@ -1,5 +1,6 @@
 # shellcheck shell=bash
 # AC-02: both hooks do nothing outside a gated checkout.
+export RUNNER_OPTIONAL=1   # no hook reaches the runner in this case
 
 # 1. A git repository with no .gated directory.
 PLAIN="$T/plain"

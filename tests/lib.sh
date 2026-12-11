@@ -171,15 +171,23 @@ _init_repo() {   # _init_repo [object format]: a new repository in the current d
   git init -q ${1:+--object-format="$1"} && git symbolic-ref HEAD refs/heads/main
 }
 
+_copy_runner() {   # _copy_runner <caller>: the repository copy of the runner
+  # A case that never runs the runner sets RUNNER_OPTIONAL=1, so it does not depend on it.
+  if [ -f "$PLUGIN/bin/gate-accept" ]; then
+    cp "$PLUGIN/bin/gate-accept" "$REPO/scripts/gate-accept"
+  elif [ "${RUNNER_OPTIONAL:-0}" != 1 ]; then
+    abort "$1: bin/gate-accept does not exist"
+  fi
+}
+
 new_repo() {   # new_repo <name> [object format]
   # The refund project, committed on main. The planning files are present and not committed,
   # as they are before a handover.
   REPO="$T/$1"
-  [ -f "$PLUGIN/bin/gate-accept" ] || abort "new_repo: bin/gate-accept does not exist"
   mkdir -p "$REPO/.gated" "$REPO/scripts"
   cp -R "$FIX/project/." "$REPO/"
   cp "$FIX/gated/checks.tsv" "$FIX/gated/protected.txt" "$FIX/gated/config.json" "$REPO/.gated/"
-  cp "$PLUGIN/bin/gate-accept" "$REPO/scripts/gate-accept"
+  _copy_runner new_repo
   (
     cd "$REPO" && _init_repo "${2:-}" &&
       git add src tests/unit pyproject.toml .gitignore CLAUDE.md README.md &&
@@ -191,7 +199,6 @@ mini_repo() {   # mini_repo <name> [object format]
   # A project with one shell check, for tests that need no pytest. The check passes
   # when app.txt holds the word "done".
   REPO="$T/$1"
-  [ -f "$PLUGIN/bin/gate-accept" ] || abort "mini_repo: bin/gate-accept does not exist"
   mkdir -p "$REPO/.gated" "$REPO/scripts" "$REPO/tests/acceptance" "$REPO/docs/plans"
   (
     cd "$REPO" && _init_repo "${2:-}" && echo v1 >app.txt && printf '*.log\n' >.gitignore &&
@@ -202,7 +209,7 @@ mini_repo() {   # mini_repo <name> [object format]
   printf '# Plan\n\n- REQ-001: The app shall hold the word done.\n' >"$REPO/docs/plans/plan.md"
   cp "$FIX/gated/protected.txt" "$REPO/.gated/"
   "$REAL_JQ" '.plan = "docs/plans/plan.md" | .pass_at_base = []' "$FIX/gated/config.json" >"$REPO/.gated/config.json"
-  cp "$PLUGIN/bin/gate-accept" "$REPO/scripts/gate-accept"
+  _copy_runner mini_repo
 }
 
 commit_base() {   # the base commit, on a run branch
