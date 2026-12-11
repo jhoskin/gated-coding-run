@@ -257,13 +257,13 @@ Only you can start `setup`, `handover`, and `disarm`. Claude cannot start them a
 One check for each line: ID, tab, tier, tab, command. A line that starts with `#` is a comment.
 
 ```text
-REQ-001	fast	python3 -m pytest -q tests/acceptance/test_partial_refunds.py -k req_001
-REQ-002	fast	npm test -- --testNamePattern req_002
-REQ-006-MORE	full	CASES=3000 python3 -m pytest -q tests/acceptance/test_invariants.py
-REGRESSION	full	python3 -m pytest -q
+REQ-001<TAB>fast<TAB>python3 -m pytest -q tests/acceptance/test_partial_refunds.py -k req_001
+REQ-002<TAB>fast<TAB>npm test -- --testNamePattern req_002
+REQ-006-MORE<TAB>full<TAB>CASES=3000 python3 -m pytest -q tests/acceptance/test_invariants.py
+REGRESSION<TAB>full<TAB>python3 -m pytest -q
 ```
 
-- The separator is a tab, not spaces.
+- `<TAB>` in the example stands for one tab character. The separator is a tab, not spaces.
 - A `fast` check runs at each stop and in CI. A `full` check runs in CI only. Put a slow check in the full tier.
 - A check passes when its command exits with code 0 and its output shows no skipped test.
 - An ID holds letters, digits, `.`, `_`, and `-`. An ID that starts with a requirement ID, such as `REQ-006-MORE`, traces to that requirement.
@@ -382,9 +382,6 @@ A pilot on 2026-12-10 with Claude Code 2.1.332 ran each of these in a real sessi
 Not checked: a `claude --bg` session, a session that starts in a subdirectory, and the CI workflow in a target repository.
 
 ## Development
-
-- Context: production.
-- `docs/plans/gated-run.md` is the plan for the first version. It records each design decision and its reason. Two things changed after it: the eval suite exists, and `GUARD-PROTECTED` compares what git compares, not raw content hashes.
 
 ### Tests
 
