@@ -1,0 +1,22 @@
+# Protected paths, one pattern for each line.
+# "dir/" is a directory at the root. "a/b" is a path at the root. "name" is a file name at any depth.
+docs/plans/
+tests/acceptance/
+.gated/
+scripts/gate-accept
+.claude/settings.json
+.claude/settings.local.json
+.github/
+pyproject.toml
+CLAUDE.md
+.gitignore
+.gitattributes
+conftest.py
+pytest.ini
+tox.ini
+setup.cfg
+sitecustomize.py
+usercustomize.py
+jest.config.*
+vitest.config.*
+.mocharc.*

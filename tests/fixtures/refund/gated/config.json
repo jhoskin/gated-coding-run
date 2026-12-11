@@ -1,0 +1,39 @@
+{
+  "plan": "docs/plans/partial-refunds.md",
+  "base_tag": "plan-base",
+  "run_branch_prefix": "gated/",
+  "turn_cap": 40,
+  "stop_timeout_seconds": 300,
+  "pass_at_base": [
+    "REQ-007"
+  ],
+  "skip_output": [
+    "[1-9][0-9]* (skipped|xfailed|xpassed|todo|pending|ignored)",
+    "^--- SKIP",
+    "^(not )?ok .*# (SKIP|TODO|skip|todo)"
+  ],
+  "suppression": [
+    "pytest\\.mark\\.(skip|xfail)",
+    "pytest\\.skip\\(",
+    "unittest\\.skip",
+    "# type: ignore",
+    "# noqa",
+    "NotImplementedError",
+    "\\.(skip|only)\\(",
+    "(^|[^A-Za-z0-9_])(xit|xdescribe|xtest)\\(",
+    "@ts-(ignore|expect-error)",
+    "eslint-disable",
+    "t\\.Skip(f|Now)?\\(",
+    "#\\[ignore",
+    "(todo|unimplemented)!\\(",
+    "TODO",
+    "FIXME"
+  ],
+  "harness_prune": [
+    ".claude/worktrees",
+    ".venv",
+    "venv",
+    "node_modules",
+    ".tox"
+  ]
+}
