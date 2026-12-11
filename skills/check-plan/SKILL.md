@@ -2,6 +2,8 @@
 description: Check the plan of a gated run for unclear words, for requirements without a check, and for gaps that a cold reader finds. Use after the plan and the acceptance tests are written.
 ---
 
+# Check the plan
+
 Check the plan at the path in `.gated/config.json` (key `plan`). Report each gap. Do not repair one without the owner.
 
 1. Run `gate-words <plan>`. Each printed line is a requirement with a word to avoid.

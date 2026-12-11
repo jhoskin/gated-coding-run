@@ -2,6 +2,8 @@
 description: Interview the owner before a gated run, one question at a time, until no open decision remains. Use before the plan for an unattended coding run is written.
 ---
 
+# Interview the owner
+
 Find each decision that the request leaves open, and get the owner to make it. An unattended run guesses each decision that nobody made.
 
 1. Read the request and the code that it touches before the first question. Do not ask about a fact that the code or the docs state.

@@ -5,6 +5,8 @@ disable-model-invocation: true
 allowed-tools: Bash("${CLAUDE_PLUGIN_ROOT}/scripts/setup.sh" *)
 ---
 
+# Set up a gated run
+
 Set up this repository for a gated run. Plan path from the owner: `$ARGUMENTS`
 
 1. If no plan path is given, ask the owner for it. A usual path is `docs/plans/<feature>.md`.

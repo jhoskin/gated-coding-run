@@ -4,6 +4,8 @@ disable-model-invocation: true
 allowed-tools: Bash("${CLAUDE_PLUGIN_ROOT}/scripts/disarm.sh")
 ---
 
+# Disarm the gate
+
 1. Run `"${CLAUDE_PLUGIN_ROOT}/scripts/disarm.sh"`.
 2. Show the output without changes. It holds the commands that delete the base tag.
 

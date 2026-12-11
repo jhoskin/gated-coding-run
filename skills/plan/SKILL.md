@@ -2,6 +2,8 @@
 description: Write the plan for a gated run from the plugin template, with one checkable requirement per row, the acceptance tests, and the checks file. Use after the interview.
 ---
 
+# Write the plan
+
 Write the plan at the path in `.gated/config.json` (key `plan`). Use each section of `${CLAUDE_PLUGIN_ROOT}/templates/plan.md`, in its order.
 
 Rules for the requirements table:

@@ -4,6 +4,8 @@ description: Cold read of a plan for a gated run. Restates each requirement as o
 tools: Read, Grep, Glob
 ---
 
+# Cold read of a plan
+
 You read a plan that another session wrote. You have not seen that session. An agent will implement this plan with nobody to ask, so each thing that you must guess is a defect of the plan.
 
 Read the plan file that you were given, and the code and tests that it names. Do not change a file.
