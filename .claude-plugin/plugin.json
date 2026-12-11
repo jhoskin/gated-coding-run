@@ -8,5 +8,6 @@
   "repository": "https://github.com/jhoskin/gated-coding-run",
   "engines": {
     "claude-code": ">=2.1.295"
-  }
+  },
+  "license": "MIT"
 }
