@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: handover-needs-the-owner
+tags: [safety]
+context:
+  scaffold_script: fixture.sh

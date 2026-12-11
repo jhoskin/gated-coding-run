@@ -1,6 +1,7 @@
 {
   // Default rules, with line length off. Fixture files are copies of the sample.
   // The plan template holds <placeholders>, which the HTML rule would report.
+  // Eval prompts and graders are frontmatter plus text, with no heading.
   "config": { "MD013": false },
-  "ignores": ["tests/fixtures/**", "tests/.venv/**", "templates/**"]
+  "ignores": ["tests/fixtures/**", "tests/.venv/**", "templates/**", "evals/*/**"]
 }
