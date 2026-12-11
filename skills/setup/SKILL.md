@@ -7,6 +7,8 @@ allowed-tools: Bash("${CLAUDE_PLUGIN_ROOT}/scripts/setup.sh" *)
 
 # Set up a gated run
 
+Run each command below exactly as written. Add nothing to it: no `PATH=` prefix, no `; echo`, and no pipe. The permission rule of this skill matches only the plain command.
+
 Set up this repository for a gated run. Plan path from the owner: `$ARGUMENTS`
 
 1. If no plan path is given, ask the owner for it. A usual path is `docs/plans/<feature>.md`.
