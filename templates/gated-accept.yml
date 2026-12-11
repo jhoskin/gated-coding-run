@@ -1,0 +1,35 @@
+# Installed by the gated-run plugin. The decisive check of a gated run: the full tier,
+# from a clean checkout, with the runner and the checks of the base tag.
+name: gated-accept
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  accept:
+    # Only a run branch is gated. On another branch the job shows as skipped, not as passed.
+    if: startsWith(github.head_ref, '__RUN_PREFIX__')
+    runs-on: ubuntu-latest
+    env:
+      BASE_TAG: __BASE_TAG__
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The head commit, not the merge commit: at the merge commit, each change on the
+          # target branch would count as a change by the run.
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0 # the runner compares with the base tag
+          persist-credentials: false
+      # Add the toolchain of this repository here, for example a setup action and an install step.
+      - name: Check the base tag
+        run: |
+          git rev-parse -q --verify "refs/tags/$BASE_TAG^{commit}" >/dev/null ||
+            { echo "The base tag $BASE_TAG is missing."; exit 1; }
+          git merge-base --is-ancestor "refs/tags/$BASE_TAG" HEAD ||
+            { echo "The base tag $BASE_TAG is not an ancestor of this branch."; exit 1; }
+      - name: Run the full tier with the runner of the base tag
+        run: |
+          git show "refs/tags/$BASE_TAG:scripts/gate-accept" > "$RUNNER_TEMP/gate-accept"
+          GATED_BASE_REF="refs/tags/$BASE_TAG" bash "$RUNNER_TEMP/gate-accept" full

@@ -1,0 +1,25 @@
+# Protected paths, one pattern for each line. The runner, the edit hook, and the deny rules
+# read this file from the base commit.
+#   "dir/"   a directory at the repository root, and everything under it
+#   "a/b"    a path at the repository root
+#   "name"   a file name at any depth
+# "*" matches inside one path segment. A match ignores letter case.
+# Add the test configuration of this repository, for example pyproject.toml or package.json.
+__PLAN_DIR__/
+__ACCEPTANCE_DIR__/
+.gated/
+scripts/gate-accept
+.claude/settings.json
+.claude/settings.local.json
+.github/
+.gitignore
+.gitattributes
+conftest.py
+pytest.ini
+tox.ini
+setup.cfg
+sitecustomize.py
+usercustomize.py
+jest.config.*
+vitest.config.*
+.mocharc.*
