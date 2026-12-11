@@ -115,3 +115,9 @@ tests/run.sh shortcuts  # one test
 ```
 
 The tests run each hook by hand with the input that the hooks reference documents. They do not start a Claude Code session. `tests/run.sh validate` needs the `claude` CLI.
+
+## Evals
+
+`evals/` holds six cases for `claude plugin eval`. They check what the shell tests cannot: that a skill starts on a natural request, what the cold-read agent returns, and that Claude does not start a handover alone. `evals/README.md` lists the cases and the command. Each run is a model call on your account.
+
+The interview case passes in about 9 runs of 10, so use `--threshold 0.8` when you gate on the suite.
