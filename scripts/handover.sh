@@ -150,7 +150,8 @@ Then start the run on $branch, in auto mode, with this goal:
 (1) the command scripts/gate-accept full and its complete, unedited output, with the last line ACCEPT RESULT: PASS;
 (2) the output of git status --porcelain, empty;
 (3) one row in docs/run/evidence.md for each requirement ID in the plan.
-If a stop condition in the plan occurs, write BLOCKED.md, show its content, and stop. In that case the goal cannot be met.
+If a stop condition in the plan occurs, write BLOCKED.md, show its content with cat, and stop.
+When the conversation shows a BLOCKED.md with text, or a report INCOMPLETE, this goal is impossible to meet: judge it impossible and ask for no more work.
 Stop after $turn_cap turns if the goal is not met, and report INCOMPLETE.
 
 After the merge, disarm the repository and delete the tag.

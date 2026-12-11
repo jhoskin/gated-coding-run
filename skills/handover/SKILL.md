@@ -7,6 +7,8 @@ allowed-tools: Bash("${CLAUDE_PLUGIN_ROOT}/scripts/handover.sh" *)
 
 # Hand over to the run
 
+Run each command below exactly as written. Add nothing to it: no `PATH=` prefix, no `; echo`, and no pipe. The permission rule of this skill matches only the plain command.
+
 Hand the plan over. Run branch from the owner: `$ARGUMENTS`
 
 1. The run branch must start with `run_branch_prefix` from `.gated/config.json`. If the owner gave none, propose `<prefix><plan file name>` and ask.

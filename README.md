@@ -85,6 +85,26 @@ The gate inside the session is a strong obstacle, not a wall. An agent with a sh
 
 The guard checks match patterns. They do not stop each possible shortcut.
 
+## Checked in live sessions
+
+A pilot on 2026-12-10 with Claude Code 2.1.332 ran each of these in a real session (`claude -p` with `--plugin-dir`):
+
+- Each owner-step skill runs its script, and `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SESSION_ID}` are replaced.
+- The handover session gets its one free stop. Each later stop on the run branch is gated.
+- The Stop hook blocks with its reason, and the agent receives the reason.
+- The edit hook blocks Write and NotebookEdit on a protected path. The deny rules block the same edit when the local settings load.
+- A session in a `claude --worktree` worktree is judged by that worktree, and the deny rules act there.
+- A tool in `bin/` runs by its bare name.
+- The `plan-reader` agent uses only its read tools.
+- A run with the printed `/goal` text ends when the full tier passes. A run on a check that cannot pass writes `BLOCKED.md` and ends.
+
+Two things to know from the pilot:
+
+- A `claude --worktree` session works on a branch named `worktree-<name>`. That name has no run prefix, so CI skips it. Push the work to the run branch, or open the pull request from a branch with the prefix.
+- The runner of an armed repository is the copy in the base commit. A later fix to the plugin does not reach a run that is already armed.
+
+Not checked: a `claude --bg` session, and a session that starts in a subdirectory.
+
 ## Tests
 
 ```bash

@@ -236,6 +236,8 @@ protected_unchanged() {   # no protected path differs from the base commit
     found=1
   fi
   while IFS= read -r -d '' f; do
+    # git lists a nested repository or worktree as one directory entry with a slash at the end.
+    f="${f%/}"
     is_protected "$f" || continue
     # A new file that matches a name pattern belongs to GUARD-HARNESS.
     if [ "$KIND" = name ] && ! git cat-file -e "$BASE:$f" 2>/dev/null; then continue; fi
